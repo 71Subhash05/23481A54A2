@@ -1,0 +1,198 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Priority Inbox</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: 'Segoe UI', sans-serif; background: #f0f2f5; color: #1a1a2e; }
+
+    header {
+      background: #1a1a2e; color: #fff;
+      padding: 16px 24px; display: flex; align-items: center; gap: 12px;
+    }
+    header h1 { font-size: 1.2rem; font-weight: 600; }
+    header span { font-size: 0.85rem; opacity: 0.7; margin-left: auto; }
+
+    .container { max-width: 760px; margin: 28px auto; padding: 0 16px; }
+
+    .controls {
+      display: flex; gap: 10px; align-items: center; margin-bottom: 20px;
+      background: #fff; padding: 14px 16px; border-radius: 10px;
+      box-shadow: 0 1px 4px rgba(0,0,0,.08);
+    }
+    .controls label { font-size: 0.9rem; font-weight: 500; }
+    .controls select, .controls input {
+      padding: 6px 10px; border: 1px solid #ddd; border-radius: 6px;
+      font-size: 0.9rem; outline: none;
+    }
+    .controls button {
+      padding: 7px 16px; border: none; border-radius: 6px;
+      background: #4f46e5; color: #fff; font-size: 0.9rem;
+      cursor: pointer; font-weight: 500;
+    }
+    .controls button:hover { background: #4338ca; }
+
+    .add-form {
+      background: #fff; padding: 16px; border-radius: 10px;
+      box-shadow: 0 1px 4px rgba(0,0,0,.08); margin-bottom: 20px;
+      display: none; flex-direction: column; gap: 10px;
+    }
+    .add-form.open { display: flex; }
+    .add-form input, .add-form select, .add-form textarea {
+      padding: 8px 10px; border: 1px solid #ddd; border-radius: 6px;
+      font-size: 0.9rem; font-family: inherit; outline: none;
+    }
+    .add-form button {
+      align-self: flex-end; padding: 8px 20px; background: #10b981;
+      color: #fff; border: none; border-radius: 6px; cursor: pointer; font-weight: 500;
+    }
+
+    .section-title {
+      font-size: 0.8rem; font-weight: 600; text-transform: uppercase;
+      letter-spacing: .06em; color: #6b7280; margin-bottom: 10px;
+    }
+
+    .card {
+      background: #fff; border-radius: 10px; padding: 14px 16px;
+      margin-bottom: 10px; box-shadow: 0 1px 4px rgba(0,0,0,.07);
+      display: flex; gap: 14px; align-items: flex-start;
+      border-left: 4px solid #e5e7eb; transition: box-shadow .15s;
+    }
+    .card:hover { box-shadow: 0 3px 10px rgba(0,0,0,.12); }
+    .card.placement { border-left-color: #4f46e5; }
+    .card.result    { border-left-color: #f59e0b; }
+    .card.event     { border-left-color: #10b981; }
+
+    .badge {
+      font-size: 0.7rem; font-weight: 700; padding: 3px 8px;
+      border-radius: 20px; text-transform: uppercase; white-space: nowrap;
+      margin-top: 2px;
+    }
+    .badge.placement { background: #ede9fe; color: #4f46e5; }
+    .badge.result    { background: #fef3c7; color: #d97706; }
+    .badge.event     { background: #d1fae5; color: #059669; }
+
+    .card-body { flex: 1; }
+    .card-title { font-size: 0.95rem; font-weight: 600; margin-bottom: 3px; }
+    .card-desc  { font-size: 0.85rem; color: #6b7280; }
+    .card-meta  { font-size: 0.75rem; color: #9ca3af; margin-top: 5px; }
+
+    .rank {
+      font-size: 1.1rem; font-weight: 700; color: #d1d5db;
+      min-width: 24px; text-align: center; padding-top: 2px;
+    }
+    .rank.top3 { color: #f59e0b; }
+
+    #status { text-align: center; color: #9ca3af; font-size: 0.9rem; padding: 20px; }
+  </style>
+</head>
+<body>
+
+<header>
+  <svg width="22" height="22" fill="none" viewBox="0 0 24 24" stroke="#fff" stroke-width="2">
+    <path stroke-linecap="round" stroke-linejoin="round"
+      d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6 6 0 10-12 0v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9"/>
+  </svg>
+  <h1>Priority Inbox</h1>
+  <span id="last-updated"></span>
+</header>
+
+<div class="container">
+  <div class="controls">
+    <label for="topN">Show top</label>
+    <select id="topN">
+      <option value="10" selected>10</option>
+      <option value="15">15</option>
+      <option value="20">20</option>
+    </select>
+    <label>notifications</label>
+    <button onclick="loadPriority()">Refresh</button>
+    <button onclick="toggleForm()" style="background:#6b7280; margin-left:auto">+ Add</button>
+  </div>
+
+  <div class="add-form" id="addForm">
+    <select id="newType">
+      <option value="placement">Placement</option>
+      <option value="result">Result</option>
+      <option value="event">Event</option>
+    </select>
+    <input id="newTitle" placeholder="Title" />
+    <textarea id="newBody" rows="2" placeholder="Body"></textarea>
+    <button onclick="addNotification()">Submit</button>
+  </div>
+
+  <div class="section-title" id="inbox-label">Top 10 Priority Notifications</div>
+  <div id="inbox"><div id="status">Loading…</div></div>
+</div>
+
+<script>
+  const API = "http://localhost:9876";
+
+  async function loadPriority() {
+    const n = document.getElementById("topN").value;
+    document.getElementById("inbox-label").textContent = `Top ${n} Priority Notifications`;
+    document.getElementById("status") && (document.getElementById("inbox").innerHTML = '<div id="status">Loading…</div>');
+    try {
+      const res = await fetch(`${API}/notifications/priority?n=${n}`);
+      const { notifications } = await res.json();
+      render(notifications);
+      document.getElementById("last-updated").textContent =
+        "Updated " + new Date().toLocaleTimeString();
+    } catch {
+      document.getElementById("inbox").innerHTML =
+        '<div id="status">Could not connect to server.</div>';
+    }
+  }
+
+  function render(notifications) {
+    if (!notifications.length) {
+      document.getElementById("inbox").innerHTML =
+        '<div id="status">No unread notifications.</div>';
+      return;
+    }
+    document.getElementById("inbox").innerHTML = notifications.map((n, i) => `
+      <div class="card ${n.type}">
+        <div class="rank ${i < 3 ? 'top3' : ''}">#${i + 1}</div>
+        <div>
+          <span class="badge ${n.type}">${n.type}</span>
+        </div>
+        <div class="card-body">
+          <div class="card-title">${n.title}</div>
+          <div class="card-desc">${n.body}</div>
+          <div class="card-meta">
+            Score: ${n.score} &nbsp;·&nbsp;
+            ${new Date(n.timestamp).toLocaleString()}
+          </div>
+        </div>
+      </div>
+    `).join("");
+  }
+
+  function toggleForm() {
+    document.getElementById("addForm").classList.toggle("open");
+  }
+
+  async function addNotification() {
+    const type  = document.getElementById("newType").value;
+    const title = document.getElementById("newTitle").value.trim();
+    const body  = document.getElementById("newBody").value.trim();
+    if (!title || !body) return alert("Title and body are required.");
+    await fetch(`${API}/notifications`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ type, title, body }),
+    });
+    document.getElementById("newTitle").value = "";
+    document.getElementById("newBody").value = "";
+    toggleForm();
+    loadPriority();
+  }
+
+  document.getElementById("topN").addEventListener("change", loadPriority);
+  loadPriority();
+  setInterval(loadPriority, 30000); // auto-refresh every 30s
+</script>
+</body>
+</html>
